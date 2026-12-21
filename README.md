@@ -1,289 +1,182 @@
 # 🛒 MiTienda
 
-Aplicación web de tienda en línea desarrollada con **Java 17** y **Spring Boot 3.5**. Permite consultar y filtrar un catálogo de productos, añadirlos a un carrito, registrarse e iniciar sesión, y gestionar el catálogo desde un panel de administración.
-
+[![Java CI with Maven](https://github.com/pgonzs08/MiTienda/actions/workflows/maven.yml/badge.svg)](https://github.com/pgonzs08/MiTienda/actions/workflows/maven.yml)
 ![Java 17](https://img.shields.io/badge/Java-17-orange)
 ![Spring Boot 3.5](https://img.shields.io/badge/Spring%20Boot-3.5-6db33f)
-![Maven](https://img.shields.io/badge/build-Maven-c71a36)
+![Android](https://img.shields.io/badge/Android-minSdk%2026-3ddc84)
 ![Licencia MIT](https://img.shields.io/badge/licencia-MIT-blue)
+
+Tienda en línea desarrollada para la asignatura **Desarrollo de Software Seguro (DSS)** de la Universidad de Granada. El repositorio contiene dos proyectos:
+
+| Carpeta | Proyecto | Tecnología |
+| :--- | :--- | :--- |
+| [`spring-server/`](spring-server/) | Servidor web y API REST | Java 17, Spring Boot 3.5, Maven |
+| [`android-client/`](android-client/) | Aplicación móvil cliente | Android (Java), Retrofit, Google Maps, Gradle |
 
 ---
 
 ## Tabla de contenidos
 
-1. [Funcionalidades](#funcionalidades)
-2. [Tecnologías](#tecnologías)
-3. [Requisitos previos](#requisitos-previos)
-4. [Ejecución](#ejecución)
-5. [Usuario administrador](#usuario-administrador)
-6. [Rutas de la aplicación](#rutas-de-la-aplicación)
-7. [API REST](#api-rest)
-8. [Estructura del proyecto](#estructura-del-proyecto)
-9. [Base de datos](#base-de-datos)
-10. [Pruebas](#pruebas)
-11. [Empaquetado](#empaquetado)
-12. [Integración continua](#integración-continua)
-13. [Seguridad: puntos pendientes](#seguridad-puntos-pendientes)
-14. [Metodología de desarrollo](#metodología-de-desarrollo)
-15. [Licencia](#licencia)
+1. [Estructura del repositorio](#estructura-del-repositorio)
+2. [Servidor (`spring-server`)](#servidor-spring-server)
+3. [Cliente Android (`android-client`)](#cliente-android-android-client)
+4. [Ejecutar el sistema completo](#ejecutar-el-sistema-completo)
+5. [Integración continua](#integración-continua)
+6. [Metodología de desarrollo](#metodología-de-desarrollo)
+7. [Licencia](#licencia)
 
 ---
 
-## Funcionalidades
-
-- **Catálogo público:** búsqueda por nombre y filtro por precio mínimo y máximo.
-- **Carrito:** cada sesión mantiene su propio carrito con la cantidad de cada producto. Al añadir un producto aparece un aviso con la opción de deshacer.
-- **Cuentas de usuario:** registro de nuevos usuarios (rol `USER`) e inicio de sesión con formulario. Las contraseñas se guardan cifradas con BCrypt.
-- **Panel de administración:** alta, edición y borrado de productos.
-- **Exportación:** descarga de los productos como script SQL (`products.sql`).
-- **API REST** de productos y usuarios bajo `/api`.
-- **Páginas de error** personalizadas (403, 404, 405, 5xx y genérica).
-
----
-
-## Tecnologías
-
-| Capa | Tecnología |
-| :--- | :--- |
-| Lenguaje | Java 17 |
-| Framework | Spring Boot 3.5.16 (Spring MVC, Tomcat embebido) |
-| Persistencia | Spring Data JPA, Hibernate |
-| API REST | Spring Data REST |
-| Seguridad | Spring Security (inicio de sesión con formulario, roles, BCrypt) |
-| Vistas | Thymeleaf y `thymeleaf-extras-springsecurity6` |
-| Estilos e iconos | Bootstrap 5.3.0 y Bootstrap Icons 1.11.0 (por CDN) |
-| JavaScript | Script propio sin librerías (`products.js`) |
-| Base de datos | H2 en fichero |
-| Construcción | Maven y Maven Wrapper |
-| Pruebas | JUnit 5, Mockito, AssertJ, MockMvc y Spring Security Test |
-| CI | GitHub Actions |
-
-El proyecto declara también **Lombok**, aunque el código actual no lo utiliza.
-
-> Las versiones de las dependencias las gestiona `spring-boot-starter-parent`, por lo que no aparecen una a una en el `pom.xml`.
-
----
-
-## Requisitos previos
-
-- **JDK 17** o superior.
-- Conexión a internet la primera vez (Maven descarga las dependencias) y para cargar Bootstrap desde el CDN.
-- **No** hace falta instalar Maven ni un servidor de aplicaciones: el proyecto incluye el Maven Wrapper y Tomcat va embebido.
-
----
-
-## Ejecución
-
-### Desde la terminal (recomendado)
-
-En la carpeta raíz del proyecto:
-
-```bash
-# Linux / macOS
-./mvnw spring-boot:run
-```
-
-```cmd
-:: Windows
-.\mvnw.cmd spring-boot:run
-```
-
-Cuando aparezca `Started MiTiendaApplication`, abre <http://localhost:8080>.
-
-### Desde un IDE
-
-- **VS Code:** instala *Spring Boot Extension Pack*, abre el panel *Spring Boot Dashboard* y pulsa **Start** sobre `MiTienda`.
-- **Eclipse / Spring Tool Suite:** `File > Import > Maven > Existing Maven Projects`, selecciona la carpeta del proyecto y ejecútalo con *Run As > Spring Boot App*.
-
-En ambos casos la clase de arranque es `es.ugr.dss.MiTienda.MiTiendaApplication`.
-
----
-
-## Usuario administrador
-
-Al arrancar, `SecurityConfig` comprueba si existe el usuario `admin` y, si no existe, lo crea con estas credenciales:
-
-| Usuario | Contraseña | Rol |
-| :--- | :--- | :--- |
-| `admin` | `123&qwe&asD` | `ADMIN` |
-
-> ⚠️ **Antes de publicar la aplicación, cambia estas credenciales.** Están escritas en `src/main/java/es/ugr/dss/MiTienda/config/SecurityConfig.java`.
-
----
-
-## Rutas de la aplicación
-
-### Páginas web
-
-| Ruta | Método | Acceso | Descripción |
-| :--- | :--- | :--- | :--- |
-| `/`, `/index` | GET | Público | Página de inicio |
-| `/products` | GET | Público | Catálogo. Admite `query`, `minPrice` y `maxPrice` |
-| `/register` | GET, POST | Público | Registro de usuarios |
-| `/login` | GET, POST | Público | Inicio de sesión |
-| `/logout` | POST | Sesión iniciada | Cierre de sesión |
-| `/cart` | GET | Sesión iniciada | Ver el carrito |
-| `/cart/add/{id}` | POST | Sesión iniciada | Añadir un producto |
-| `/cart/undo/{id}`, `/cart/remove/{id}` | POST | Sesión iniciada | Quitar un producto |
-| `/admin` | GET | `ADMIN` | Panel de administración |
-| `/admin/export` | GET | `ADMIN` | Descarga `products.sql` |
-| `/products/add` | GET, POST | `ADMIN` | Alta de producto |
-| `/products/edit/{id}` | GET | `ADMIN` | Formulario de edición |
-| `/products/update/{id}` | POST | Sesión iniciada* | Guardar la edición |
-| `/products/delete/{id}` | POST | `ADMIN` | Borrar un producto |
-
-\* Ver [Seguridad: puntos pendientes](#seguridad-puntos-pendientes).
-
-### Consola de H2
-
-Disponible en <http://localhost:8080/h2-console> y accesible solo con la sesión iniciada. Usa la URL JDBC `jdbc:h2:file:./data/shopdb.h2` y el usuario y la contraseña definidos en `application.properties`.
-
----
-
-## API REST
-
-Spring Data REST publica los repositorios bajo el prefijo `/api`.
-
-| Ruta | Acceso | Descripción |
-| :--- | :--- | :--- |
-| `/api/products/**` | Público, todos los métodos | Consulta, alta, edición y borrado de productos |
-| `/api/users/**` | `ADMIN` | Gestión de usuarios |
-
-Los productos se serializan con estos nombres de campo:
-
-```json
-{
-  "productoId": 1,
-  "productoNombre": "Teclado mecánico",
-  "price": 49.9
-}
-```
-
----
-
-## Estructura del proyecto
+## Estructura del repositorio
 
 ```text
-MiTienda/
-├── .github/workflows/maven.yml     # Integración continua
-├── data/                           # Base de datos H2 (se crea al arrancar)
-├── src/
-│   ├── main/
-│   │   ├── java/es/ugr/dss/MiTienda/
-│   │   │   ├── config/             # SecurityConfig
-│   │   │   ├── controller/         # Product, Cart, Auth, Registration, View, Export
-│   │   │   ├── service/            # Product, Cart, ExportDatabase, CustomUserDetails
-│   │   │   ├── repository/         # ProductRepo, UserRepo
-│   │   │   ├── model/              # Product, User
-│   │   │   ├── MiTiendaApplication.java
-│   │   │   └── ServletInitializer.java
-│   │   └── resources/
-│   │       ├── templates/          # Páginas Thymeleaf (y error/)
-│   │       ├── static/js/          # products.js
-│   │       └── application.properties
-│   └── test/
-│       ├── java/es/ugr/dss/MiTienda/   # Pruebas unitarias y de integración
-│       └── resources/application-test.properties
-├── mvnw / mvnw.cmd                 # Maven Wrapper
-├── pom.xml
+Práctica3/
+├── .github/workflows/maven.yml   # CI: compila y prueba spring-server
+├── spring-server/                # Aplicación Spring Boot (web + API REST)
+│   ├── src/
+│   ├── User Interface/           # Capturas de la interfaz web en PDF
+│   ├── pom.xml
+│   └── README.md                 # Documentación detallada del servidor
+├── android-client/               # Aplicación Android
+│   ├── app/
+│   ├── gradle/
+│   ├── build.gradle.kts
+│   └── settings.gradle.kts
 ├── LICENSE
 └── README.md
 ```
 
-La aplicación sigue una arquitectura por capas: **controlador → servicio → repositorio → modelo**. El carrito (`CartService`) es un componente de ámbito de sesión que guarda, para cada producto, la cantidad añadida.
-
 ---
 
-## Base de datos
+## Servidor (`spring-server`)
 
-- Se usa **H2 almacenada en fichero** (`./data/shopdb.h2`), por lo que los datos **se conservan entre ejecuciones**. La carpeta `data/` se crea sola en el directorio desde el que arrancas la aplicación.
-- Hibernate crea y actualiza las tablas automáticamente (`spring.jpa.hibernate.ddl-auto=update`).
-- Entidades:
-  - `Product`: `id` (generado), `name` y `price`.
-  - `User` (tabla `app_users`): `username` (clave), `password` cifrada y `role`.
-- Para empezar con una base de datos vacía, detén la aplicación y borra la carpeta `data/`.
+Aplicación web con Spring MVC, Thymeleaf, Spring Security, Spring Data JPA y una base de datos H2 en fichero. Ofrece:
 
----
+- Catálogo público con búsqueda por nombre y filtro de precio.
+- Carrito por sesión, registro e inicio de sesión (contraseñas con BCrypt).
+- Panel de administración para dar de alta, editar, borrar y exportar productos.
+- API REST bajo `/api`: `/api/products` y `/api/users` (Spring Data REST), y `/api/auth`, `/api/cart` y `/api/checkout` (controladores propios) para el cliente Android.
 
-## Pruebas
+### Arranque rápido
+
+Requiere **JDK 17** o superior. No hace falta instalar Maven: el proyecto incluye el Maven Wrapper.
 
 ```bash
+cd spring-server
+./mvnw spring-boot:run          # Linux / macOS
+.\mvnw.cmd spring-boot:run      # Windows
+```
+
+La aplicación queda disponible en <http://localhost:8080>. Para las pruebas:
+
+```bash
+cd spring-server
 ./mvnw test
 ```
 
-Hay 14 clases de test y 43 casos que cubren controladores, servicios, modelos y seguridad. Usan JUnit 5, Mockito y MockMvc, y se ejecutan con el perfil `test` (`application-test.properties`), que utiliza una base de datos H2 en memoria que se crea y se destruye en cada ejecución.
+Rutas, usuario administrador, modelo de datos, pruebas y puntos de seguridad pendientes están descritos en [`spring-server/README.md`](spring-server/README.md).
 
 ---
 
-## Empaquetado
+## Cliente Android (`android-client`)
+
+Aplicación nativa en Java que consume la API del servidor.
+
+### Pantallas
+
+| Actividad | Función |
+| :--- | :--- |
+| `MainActivity` | Lista los productos obtenidos de `GET /api/products` y permite añadirlos al carrito |
+| `CartActivity` | Muestra el carrito, permite quitar productos, iniciar sesión, registrarse y finalizar la compra |
+| `MapsActivity` | Mapa de Google Maps con los almacenes y puntos de venta, y navegación hasta ellos |
+
+### Componentes principales
+
+- `api/ApiClient`: cliente Retrofit + OkHttp. Guarda las cookies de sesión. También añade la cabecera `Authorization: Bearer <token>` si hay un token guardado, aunque el servidor autentica por sesión y no la usa.
+- `api/ProductApi`: interfaz con los endpoints del servidor.
+- `api/WarehousesAPI`: devuelve una lista **simulada** de almacenes en Granada (no consulta el servidor).
+- `auth/SessionManager`: guarda la sesión (usuario y token) en `SharedPreferences`.
+- `views/`: adaptadores de `RecyclerView` y el controlador del mapa.
+
+### Requisitos
+
+- **Android Studio** reciente, compatible con Android Gradle Plugin 9.5.
+- Android SDK 37 (`compileSdk` y `targetSdk`); el `minSdk` es 26 (Android 8.0).
+- Un emulador o dispositivo con Google Play Services, necesario para el mapa.
+
+### Configuración
+
+- **URL del servidor:** está fija en `ApiClient.BASE_URL` como `http://10.0.2.2:8080/`, la dirección con la que el emulador de Android llega al `localhost` del ordenador. Para un dispositivo físico, cámbiala por la IP del ordenador en la red local y añádela a `app/src/main/res/xml/network_security_config.xml`, que solo permite tráfico HTTP sin cifrar hacia `10.0.2.2` y `localhost`.
+- **Clave de Google Maps:** no está en el repositorio. Añádela a `android-client/local.properties`, que git ignora:
+
+  ```properties
+  MAPS_API_KEY=tu_clave_de_google_maps
+  ```
+
+  `app/build.gradle.kts` la lee de ahí, o de la propiedad de Gradle `MAPS_API_KEY` (`-PMAPS_API_KEY=...` o `~/.gradle/gradle.properties`), y la inyecta en el manifiesto mediante el marcador `${MAPS_API_KEY}`. Sin clave, la app compila, pero el mapa no carga.
+
+### Compilación
+
+Abre la carpeta `android-client/` en Android Studio y ejecuta la configuración `app`, o desde la terminal:
 
 ```bash
-./mvnw clean package
-java -jar target/MiTienda-0.0.1-SNAPSHOT.jar
+cd android-client
+./gradlew assembleDebug         # Linux / macOS
+.\gradlew.bat assembleDebug     # Windows
 ```
 
-El resultado es un JAR ejecutable con Tomcat embebido. El proyecto incluye también `ServletInitializer`, por si se necesita desplegarlo en un servidor de aplicaciones externo.
+### Endpoints que usa el cliente
+
+Todos están implementados en el servidor. La sesión se mantiene con la cookie `JSESSIONID`, que `ApiClient` guarda y reenvía, y el carrito está ligado a esa sesión.
+
+| Método y ruta | Controlador | Acceso | Cuerpo / respuesta |
+| :--- | :--- | :--- | :--- |
+| `GET /api/products` | Spring Data REST | Público | Lista HAL (`_embedded.products`) |
+| `POST /api/auth/login` | `AuthController` | Público | JSON `{"username", "password"}` → `200`, `400` o `401`; abre la sesión |
+| `POST /api/auth/register` | `AuthController` | Público | JSON `{"username", "password"}` → `201`, `400` o `409` |
+| `GET /api/cart` | `CartController` | Público | `[{"product": {"productoId", "productoNombre", "price"}, "quantity"}]` |
+| `POST /api/cart/add/{id}` | `CartController` | Público | Añade una unidad → `200` |
+| `DELETE /api/cart/delete/{id}` | `CartController` | Público | Quita una unidad; si llega a cero, el producto sale del carrito → `200` |
+| `POST /api/checkout` | `CartController` | Sesión iniciada | Devuelve el total (`double`) y vacía el carrito |
+
+El servidor expone además `POST /api/cart/undo/{id}`, que usa la web para deshacer un añadido. Las rutas bajo `/api/**` no exigen token CSRF.
+
+---
+
+## Ejecutar el sistema completo
+
+1. Arranca el servidor (`cd spring-server && ./mvnw spring-boot:run`) y comprueba que <http://localhost:8080/api/products> responde.
+2. Inicia un emulador de Android desde Android Studio.
+3. Ejecuta la app `android-client`. El catálogo se carga desde el servidor a través de `10.0.2.2:8080`.
 
 ---
 
 ## Integración continua
 
-El flujo `.github/workflows/maven.yml` (*Java CI with Maven*) se ejecuta en cada `push` y en cada *pull request* hacia `main`. Prepara JDK 17 (Temurin), compila el proyecto, lanza las pruebas con `mvn -B package` y envía el grafo de dependencias a GitHub.
+El flujo [`.github/workflows/maven.yml`](.github/workflows/maven.yml) (*Java CI with Maven*) se ejecuta en cada `push` y cada *pull request* hacia `main`:
 
----
+1. Prepara JDK 17 (Temurin) con caché de dependencias de Maven.
+2. Ejecuta `mvn -B package` dentro de `spring-server/`, que compila y lanza las pruebas.
+3. Envía el grafo de dependencias de `spring-server/` a GitHub para las alertas de Dependabot.
 
-## Seguridad: puntos pendientes
-
-Antes de usar la aplicación fuera de un entorno de desarrollo, conviene resolver estos puntos:
-
-- **Credenciales en el código.** La contraseña del administrador está en `SecurityConfig.java` y las de la base de datos en `application.properties`. Se recomienda moverlas a variables de entorno.
-- **API de productos sin autenticación.** `/api/products/**` acepta todos los métodos sin iniciar sesión y el CSRF está desactivado para `/api/**`. Cualquiera puede crear, modificar o borrar productos.
-- **Edición sin rol de administrador.** `POST /products/update/{id}` solo exige haber iniciado sesión, no tener el rol `ADMIN`.
+El cliente Android no se compila en la CI.
 
 ---
 
 ## Metodología de desarrollo
 
-El proyecto sigue **GitHub Flow** con integración continua: la rama `main` siempre debe estar estable.
+El proyecto sigue **GitHub Flow**: `main` debe estar siempre estable.
 
-### 1. Issues
+1. Cada cambio empieza con una **Issue**, que se asigna quien vaya a trabajar en ella.
+2. Se crea una rama desde `main` (`feature/...`, `fix/...`) y se hacen commits pequeños con prefijos como `feat:`, `fix:`, `ref:`, `style:` o `doc:`.
+3. Se abre una **Pull Request** hacia `main` que enlaza la Issue (`Closes #12`). Para hacer *merge* necesita la revisión de otra persona del equipo y que la CI pase.
 
-Toda funcionalidad nueva, corrección o refactorización empieza con una **Issue**.
-
-1. Abre la Issue con un título claro (por ejemplo, `[Feature] Añadir filtro de precio`) y describe el problema, el comportamiento esperado y los criterios de aceptación.
-2. Elige una Issue **sin persona asignada** y asígnatela antes de empezar, para no duplicar trabajo.
-
-### 2. Ramas
-
-**No se hacen commits directamente sobre `main`.** Crea una rama a partir de ella:
-
-```bash
-git checkout main
-git pull origin main
-git checkout -b feature/issue-12-filtros-catalogo
-```
-
-Haz commits pequeños y con mensajes descriptivos:
-
-```bash
-git commit -m "feat: implementar filtro de precio min/max en ProductRepo (#12)"
-```
-
-### 3. Pull Requests
-
-1. Sube la rama con `git push origin feature/issue-12-filtros-catalogo` y abre una *Pull Request* hacia `main`.
-2. Enlaza la Issue en la descripción con `Closes #12` o `Fixes #12`.
-3. Otra persona del equipo debe revisar el código y las pruebas automáticas deben pasar.
-4. Tras la aprobación, se hace el *merge* a `main` y se elimina la rama.
-
-```text
-[ Issue sin asignar ] ➔ [ Asignarse ] ➔ [ Rama ] ➔ [ Commits ] ➔ [ Pull Request ] ➔ [ Revisión y CI ] ➔ [ Merge a main ]
-```
+El detalle está en [`spring-server/README.md`](spring-server/README.md#metodología-de-desarrollo).
 
 ---
 
 ## Licencia
 
-Proyecto distribuido bajo la licencia **MIT**. Consulta el archivo [LICENSE](LICENSE).
+Distribuido bajo la licencia **MIT**. Consulta [LICENSE](LICENSE).
 
 Autor: Pablo González Santamarta · Repositorio: <https://github.com/pgonzs08/MiTienda>

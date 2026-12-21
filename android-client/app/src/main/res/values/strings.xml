@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MiTienda</string>
+
+    <!-- Navigation & Screen Titles -->
+    <string name="nav_catalog">Catálogo</string>
+    <string name="nav_cart">Carrito</string>
+    <string name="nav_warehouses">Warehouses</string>
+    <string name="title_catalog">Catálogo</string>
+    <string name="title_cart">Carrito</string>
+    <string name="title_warehouses">Warehouses</string>
+
+    <!-- Catalog -->
+    <string name="action_add">Añadir</string>
+    <string name="action_retry">Reintentar</string>
+    <string name="action_view_cart">Ver carrito</string>
+    <string name="catalog_loading">Cargando productos…</string>
+    <string name="catalog_empty">No hay productos disponibles.</string>
+    <string name="snackbar_added_format">%1$s añadido al carrito</string>
+    <string name="cd_add_product_format">Añadir %1$s al carrito</string>
+    <string name="cd_refresh">Actualizar</string>
+
+    <!-- Cart -->
+    <string name="cart_loading">Cargando carrito…</string>
+    <string name="cart_empty_title">Tu carrito está vacío</string>
+    <string name="cart_empty_subtitle">Añade productos desde el catálogo.</string>
+    <string name="cart_total_label">Precio total</string>
+    <string name="cart_checkout_button">Hacer checkout</string>
+    <string name="cart_unit_singular">copia</string>
+    <string name="cart_unit_plural">copias</string>
+    <string name="cart_item_subtitle_format">%1$d %2$s · %3$s c/u</string>
+    <string name="cd_remove_one_format">Eliminar %1$s del carrito</string>
+    <string name="cd_cart_badge_format">%1$d artículos en el carrito</string>
+    <string name="cd_sign_out">Cerrar sesión</string>
+
+    <!-- Login / Register Dialog -->
+    <string name="login_dialog_title">Inicia sesión</string>
+    <string name="register_dialog_title">Crear cuenta</string>
+    <string name="login_dialog_desc">Debes autenticarte antes de hacer checkout.</string>
+    <string name="register_dialog_desc">Regístrate para completar tu compra.</string>
+    <string name="login_username_label">Usuario</string>
+    <string name="login_username_placeholder">Introduce tu usuario</string>
+    <string name="login_password_label">Contraseña</string>
+    <string name="login_password_placeholder">Introduce tu contraseña</string>
+    <string name="login_submit">Iniciar sesión</string>
+    <string name="register_submit">Registrarse</string>
+    <string name="login_cancel">Cancelar</string>
+    <string name="switch_to_register">¿No tienes cuenta? Crear cuenta</string>
+    <string name="switch_to_login">¿Ya tienes cuenta? Inicia sesión</string>
+    <string name="cd_close_dialog">Cerrar diálogo</string>
+
+    <!-- Checkout Dialog -->
+    <string name="checkout_dialog_title">Checkout realizado</string>
+    <string name="checkout_dialog_prefix">Checkout completado. Total: </string>
+    <string name="checkout_dialog_cancel">Cancelar</string>
+    <string name="checkout_dialog_accept">Aceptar</string>
+
+    <!-- Warehouses Map -->
+    <string name="map_badge_format">Granada · %1$d sedes</string>
+    <string name="map_user_location_label">Tu ubicación</string>
+    <string name="map_directions_button">Cómo llegar</string>
+    <string name="map_permission_denied">Permiso de ubicación denegado; se mostrarán los almacenes.</string>
+    <string name="map_location_unavailable">No se pudo obtener la ubicación actual.</string>
+    <string name="cd_map_background">Mapa urbano interactivo de almacenes en Granada</string>
+    <string name="cd_center_map">Mi ubicación y centrar mapa</string>
+    <string name="cd_warehouse_pin_format">Seleccionar %1$s</string>
+    <string name="cd_directions_format">Abrir indicaciones hacia %1$s</string>
+    <string name="another_string">\@string/</string>
+</resources>

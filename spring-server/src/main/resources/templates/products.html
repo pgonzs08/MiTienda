@@ -185,7 +185,7 @@
 					<div class="d-flex align-items-center justify-content-between justify-content-sm-end gap-4 w-100 w-sm-auto">
 						<span class="fs-4 fw-bold text-primary text-nowrap" 
 					      th:text="${#numbers.formatCurrency(product.price)}">0.00 €</span>
-						<form th:action="@{/cart/add/{id}(id=${product.id})}" 
+						<form th:action="@{/api/cart/add/{id}(id=${product.id})}" 
 						      method="post" 
 						      class="add-to-cart-form m-0" 
 						      th:data-product-id="${product.id}"

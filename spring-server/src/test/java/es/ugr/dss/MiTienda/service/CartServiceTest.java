@@ -56,6 +56,68 @@ class CartServiceTest {
     }
 
     @Test
+    @DisplayName("removeProduct resta una unidad si el producto tiene más de una")
+    void removeProduct_DeberiaDecrementarCantidad() {
+
+        Long productId = 1L;
+        Product mockProduct = new Product();
+        given(productService.getProductById(productId)).willReturn(mockProduct);
+
+        cartService.addProduct(productId);
+        cartService.addProduct(productId);
+        cartService.addProduct(productId);
+
+        cartService.removeProduct(productId);
+        Map<Product, Integer> cart = cartService.getProductsInCart();
+
+        assertThat(cart.get(mockProduct)).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("removeProduct elimina el producto cuando su cantidad llega a cero")
+    void removeProduct_DeberiaEliminarAlLlegarACero() {
+
+        Long productId = 1L;
+        cartService.addProduct(productId);
+        cartService.addProduct(productId);
+
+        cartService.removeProduct(productId);
+        cartService.removeProduct(productId);
+
+        assertThat(cartService.getProductsInCart()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("removeProduct no hace nada con un id nulo o que no está en el carrito")
+    void removeProduct_DeberiaIgnorarIdNuloOInexistente() {
+
+        Long productId = 1L;
+        Product mockProduct = new Product();
+        given(productService.getProductById(productId)).willReturn(mockProduct);
+        cartService.addProduct(productId);
+
+        cartService.removeProduct(null);
+        cartService.removeProduct(99L);
+
+        Map<Product, Integer> cart = cartService.getProductsInCart();
+        assertThat(cart).hasSize(1);
+        assertThat(cart.get(mockProduct)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("clear vacía el carrito por completo")
+    void clear_DeberiaVaciarCarrito() {
+
+        cartService.addProduct(1L);
+        cartService.addProduct(2L);
+        cartService.addProduct(2L);
+
+        cartService.clear();
+
+        assertThat(cartService.getProductsInCart()).isEmpty();
+    }
+
+    @Test
     @DisplayName("getProductsInCart borra productos cuando ProductService devuelve EntityNotFoundException")
     void getProductsInCart_DeberiaElimiarProductosEliminados() {
 

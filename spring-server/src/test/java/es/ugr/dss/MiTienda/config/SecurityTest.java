@@ -1,7 +1,10 @@
 package es.ugr.dss.MiTienda.config;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -11,8 +14,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 
 import es.ugr.dss.MiTienda.MiTiendaApplication;
 
@@ -52,6 +58,83 @@ class SecurityTest {
         @DisplayName("GET /login debe mostrar la página de inicio de sesión")
         void publicLoginPage_DeberiaPermitirAccesoAnonimo() throws Exception {
             mockMvc.perform(get("/login"))
+                    .andExpect(status().isOk());
+        }
+    }
+
+    @Nested
+    @DisplayName("Pruebas de la API usada por el cliente Android (/api/**)")
+    class ApiRoutesTests {
+
+        @Test
+        @DisplayName("GET /api/cart debe ser accesible sin autenticación")
+        void apiCart_DeberiaPermitirAccesoAnonimo() throws Exception {
+            mockMvc.perform(get("/api/cart"))
+                    .andExpect(status().isOk());
+        }
+
+        @Test
+        @DisplayName("POST /api/cart/add/{id} debe aceptarse sin autenticación ni token CSRF")
+        void apiCartAdd_DeberiaPermitirAccesoAnonimoSinCsrf() throws Exception {
+            mockMvc.perform(post("/api/cart/add/{id}", 1L))
+                    .andExpect(status().isOk());
+        }
+
+        @Test
+        @DisplayName("DELETE /api/cart/delete/{id} debe aceptarse sin autenticación ni token CSRF")
+        void apiCartDelete_DeberiaPermitirAccesoAnonimoSinCsrf() throws Exception {
+            mockMvc.perform(delete("/api/cart/delete/{id}", 1L))
+                    .andExpect(status().isOk());
+        }
+
+        @Test
+        @DisplayName("POST /api/auth/login con credenciales incorrectas debe responder 401 (no 403 por CSRF)")
+        void apiLogin_CredencialesIncorrectas_DeberiaResponder401() throws Exception {
+            mockMvc.perform(post("/api/auth/login")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"username\":\"no-existe\",\"password\":\"incorrecta\"}"))
+                    .andExpect(status().isUnauthorized());
+        }
+
+        @Test
+        @DisplayName("POST /api/auth/login con el administrador debe responder 200 y crear la sesión")
+        void apiLogin_CredencialesCorrectas_DeberiaCrearSesion() throws Exception {
+            MvcResult result = mockMvc.perform(post("/api/auth/login")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"username\":\"admin\",\"password\":\"123&qwe&asD\"}"))
+                    .andExpect(status().isOk())
+                    .andReturn();
+
+            MockHttpSession session = (MockHttpSession) result.getRequest().getSession(false);
+            assertThat(session).isNotNull();
+
+            // La sesión creada por la API debe servir para acceder a rutas protegidas
+            mockMvc.perform(post("/api/checkout").session(session))
+                    .andExpect(status().isOk());
+        }
+
+        @Test
+        @DisplayName("POST /api/auth/register con datos vacíos debe responder 400")
+        void apiRegister_DatosVacios_DeberiaResponder400() throws Exception {
+            mockMvc.perform(post("/api/auth/register")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{}"))
+                    .andExpect(status().isBadRequest());
+        }
+
+        @Test
+        @DisplayName("POST /api/checkout sin autenticación debe redirigir a /login")
+        void apiCheckout_SinAutenticacion_DeberiaRedirigirALogin() throws Exception {
+            mockMvc.perform(post("/api/checkout"))
+                    .andExpect(status().is3xxRedirection())
+                    .andExpect(redirectedUrl("http://localhost/login"));
+        }
+
+        @Test
+        @DisplayName("POST /api/checkout con usuario autenticado debe responder 200")
+        @WithMockUser
+        void apiCheckout_ConUsuario_DeberiaPermitirAcceso() throws Exception {
+            mockMvc.perform(post("/api/checkout"))
                     .andExpect(status().isOk());
         }
     }

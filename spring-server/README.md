@@ -36,7 +36,8 @@ Aplicación web de tienda en línea desarrollada con **Java 17** y **Spring Boot
 - **Cuentas de usuario:** registro de nuevos usuarios (rol `USER`) e inicio de sesión con formulario. Las contraseñas se guardan cifradas con BCrypt.
 - **Panel de administración:** alta, edición y borrado de productos.
 - **Exportación:** descarga de los productos como script SQL (`products.sql`).
-- **API REST** de productos y usuarios bajo `/api`.
+- **API REST** bajo `/api`: productos y usuarios (Spring Data REST), y autenticación, carrito y compra para el [cliente Android](../android-client/).
+- **Compra:** `POST /api/checkout` calcula el total del carrito y lo vacía.
 - **Páginas de error** personalizadas (403, 404, 405, 5xx y genérica).
 
 ---
@@ -49,7 +50,7 @@ Aplicación web de tienda en línea desarrollada con **Java 17** y **Spring Boot
 | Framework | Spring Boot 3.5.16 (Spring MVC, Tomcat embebido) |
 | Persistencia | Spring Data JPA, Hibernate |
 | API REST | Spring Data REST |
-| Seguridad | Spring Security (inicio de sesión con formulario, roles, BCrypt) |
+| Seguridad | Spring Security (inicio de sesión por formulario y por API JSON, roles, BCrypt) |
 | Vistas | Thymeleaf y `thymeleaf-extras-springsecurity6` |
 | Estilos e iconos | Bootstrap 5.3.0 y Bootstrap Icons 1.11.0 (por CDN) |
 | JavaScript | Script propio sin librerías (`products.js`) |
@@ -76,7 +77,7 @@ El proyecto declara también **Lombok**, aunque el código actual no lo utiliza.
 
 ### Desde la terminal (recomendado)
 
-En la carpeta raíz del proyecto:
+En la carpeta `spring-server/` del repositorio:
 
 ```bash
 # Linux / macOS
@@ -93,7 +94,7 @@ Cuando aparezca `Started MiTiendaApplication`, abre <http://localhost:8080>.
 ### Desde un IDE
 
 - **VS Code:** instala *Spring Boot Extension Pack*, abre el panel *Spring Boot Dashboard* y pulsa **Start** sobre `MiTienda`.
-- **Eclipse / Spring Tool Suite:** `File > Import > Maven > Existing Maven Projects`, selecciona la carpeta del proyecto y ejecútalo con *Run As > Spring Boot App*.
+- **Eclipse / Spring Tool Suite:** `File > Import > Maven > Existing Maven Projects`, selecciona la carpeta `spring-server/` y ejecútalo con *Run As > Spring Boot App*.
 
 En ambos casos la clase de arranque es `es.ugr.dss.MiTienda.MiTiendaApplication`.
 
@@ -123,16 +124,15 @@ Al arrancar, `SecurityConfig` comprueba si existe el usuario `admin` y, si no ex
 | `/login` | GET, POST | Público | Inicio de sesión |
 | `/logout` | POST | Sesión iniciada | Cierre de sesión |
 | `/cart` | GET | Sesión iniciada | Ver el carrito |
-| `/cart/add/{id}` | POST | Sesión iniciada | Añadir un producto |
-| `/cart/undo/{id}`, `/cart/remove/{id}` | POST | Sesión iniciada | Quitar un producto |
+| `/cart/remove/{id}` | POST | Sesión iniciada | Quitar una unidad de un producto y volver a `/cart` |
 | `/admin` | GET | `ADMIN` | Panel de administración |
 | `/admin/export` | GET | `ADMIN` | Descarga `products.sql` |
 | `/products/add` | GET, POST | `ADMIN` | Alta de producto |
 | `/products/edit/{id}` | GET | `ADMIN` | Formulario de edición |
-| `/products/update/{id}` | POST | Sesión iniciada* | Guardar la edición |
+| `/products/update/{id}` | POST | `ADMIN` | Guardar la edición |
 | `/products/delete/{id}` | POST | `ADMIN` | Borrar un producto |
 
-\* Ver [Seguridad: puntos pendientes](#seguridad-puntos-pendientes).
+El catálogo añade productos al carrito y deshace el añadido a través de la API (`/api/cart/add/{id}` y `/api/cart/undo/{id}`, ver [API REST](#api-rest)).
 
 ### Consola de H2
 
@@ -142,12 +142,52 @@ Disponible en <http://localhost:8080/h2-console> y accesible solo con la sesión
 
 ## API REST
 
-Spring Data REST publica los repositorios bajo el prefijo `/api`.
+Todas las rutas bajo `/api/**` están exentas de la protección CSRF.
+
+### Repositorios (Spring Data REST)
 
 | Ruta | Acceso | Descripción |
 | :--- | :--- | :--- |
 | `/api/products/**` | Público, todos los métodos | Consulta, alta, edición y borrado de productos |
 | `/api/users/**` | `ADMIN` | Gestión de usuarios |
+
+### Autenticación (`AuthController` y `LoginService`)
+
+Ambas rutas reciben JSON con la forma `{"username": "...", "password": "..."}`. El nombre de usuario se recorta (`trim`) antes de usarse.
+
+| Ruta | Método | Acceso | Respuestas |
+| :--- | :--- | :--- | :--- |
+| `/api/auth/login` | POST | Público | `200` sesión iniciada · `400` faltan datos · `401` credenciales incorrectas |
+| `/api/auth/register` | POST | Público | `201` usuario creado con rol `USER` · `400` faltan datos · `409` el usuario ya existe |
+
+Un inicio de sesión correcto guarda el contexto de seguridad en la sesión HTTP. El cliente debe reenviar la cookie `JSESSIONID` en las peticiones siguientes.
+
+### Carrito y compra (`CartController`)
+
+El carrito pertenece a la sesión HTTP (`CartService` es `@SessionScope`).
+
+| Ruta | Método | Acceso | Descripción |
+| :--- | :--- | :--- | :--- |
+| `/api/cart` | GET | Público | Contenido del carrito en JSON (ver abajo). Omite las cantidades nulas o no positivas |
+| `/api/cart/add/{id}` | POST | Público | Añade una unidad del producto → `200` |
+| `/api/cart/undo/{id}` | POST | Público | Quita una unidad del producto → `200` |
+| `/api/cart/delete/{id}` | DELETE | Público | Quita una unidad del producto → `200` |
+| `/api/checkout` | POST | Sesión iniciada | Devuelve el total (`double`) y vacía el carrito. Sin sesión, redirige a `/login` |
+
+Quitar un producto resta una unidad; cuando la cantidad llega a cero, el producto sale del carrito.
+
+Respuesta de `GET /api/cart`:
+
+```json
+[
+  {
+    "product": { "productoId": 1, "productoNombre": "Teclado mecánico", "price": 49.9 },
+    "quantity": 2
+  }
+]
+```
+
+### Formato de los productos
 
 Los productos se serializan con estos nombres de campo:
 
@@ -164,15 +204,15 @@ Los productos se serializan con estos nombres de campo:
 ## Estructura del proyecto
 
 ```text
-MiTienda/
-├── .github/workflows/maven.yml     # Integración continua
+spring-server/
+├── .mvn/wrapper/                   # Configuración del Maven Wrapper
 ├── data/                           # Base de datos H2 (se crea al arrancar)
 ├── src/
 │   ├── main/
 │   │   ├── java/es/ugr/dss/MiTienda/
 │   │   │   ├── config/             # SecurityConfig
 │   │   │   ├── controller/         # Product, Cart, Auth, Registration, View, Export
-│   │   │   ├── service/            # Product, Cart, ExportDatabase, CustomUserDetails
+│   │   │   ├── service/            # Product, Cart, Login, ExportDatabase, CustomUserDetails
 │   │   │   ├── repository/         # ProductRepo, UserRepo
 │   │   │   ├── model/              # Product, User
 │   │   │   ├── MiTiendaApplication.java
@@ -184,11 +224,14 @@ MiTienda/
 │   └── test/
 │       ├── java/es/ugr/dss/MiTienda/   # Pruebas unitarias y de integración
 │       └── resources/application-test.properties
+├── User Interface/                 # Capturas de la interfaz web en PDF
 ├── mvnw / mvnw.cmd                 # Maven Wrapper
 ├── pom.xml
 ├── LICENSE
 └── README.md
 ```
+
+El flujo de integración continua está en la raíz del repositorio, en `.github/workflows/maven.yml`.
 
 La aplicación sigue una arquitectura por capas: **controlador → servicio → repositorio → modelo**. El carrito (`CartService`) es un componente de ámbito de sesión que guarda, para cada producto, la cantidad añadida.
 
@@ -211,7 +254,17 @@ La aplicación sigue una arquitectura por capas: **controlador → servicio → 
 ./mvnw test
 ```
 
-Hay 14 clases de test y 43 casos que cubren controladores, servicios, modelos y seguridad. Usan JUnit 5, Mockito y MockMvc, y se ejecutan con el perfil `test` (`application-test.properties`), que utiliza una base de datos H2 en memoria que se crea y se destruye en cada ejecución.
+Hay 15 clases de test y 87 casos que cubren controladores, servicios, modelos y seguridad. Usan JUnit 5, Mockito, AssertJ, MockMvc y Spring Security Test.
+
+| Clase | Qué prueba |
+| :--- | :--- |
+| `LoginServiceTest` | Inicio de sesión y registro por API: datos vacíos, credenciales incorrectas, contexto guardado en la sesión, usuario duplicado, contraseña cifrada y rol `USER` |
+| `AuthControllerTest` | Vistas `/login` y `/register`, y códigos de estado de `/api/auth/login` y `/api/auth/register` |
+| `CartControllerTest` | Vista `/cart`, JSON de `/api/cart`, añadir, deshacer, borrar y `/api/checkout` (total y vaciado) |
+| `CartServiceTest` | Añadir, restar unidades, `clear()` y productos eliminados del catálogo |
+| `SecurityTest` | Permisos de cada ruta, incluida la API del cliente Android: acceso anónimo al carrito, login sin CSRF y checkout solo con sesión |
+
+`ProductTest` usa el perfil `test` (`application-test.properties`), con una base de datos H2 en memoria que se crea y se destruye en cada ejecución. Las pruebas con `@SpringBootTest` que no activan ese perfil, como `SecurityTest`, usan la base de datos en fichero de `./data/`.
 
 ---
 
@@ -228,7 +281,7 @@ El resultado es un JAR ejecutable con Tomcat embebido. El proyecto incluye tambi
 
 ## Integración continua
 
-El flujo `.github/workflows/maven.yml` (*Java CI with Maven*) se ejecuta en cada `push` y en cada *pull request* hacia `main`. Prepara JDK 17 (Temurin), compila el proyecto, lanza las pruebas con `mvn -B package` y envía el grafo de dependencias a GitHub.
+El flujo `.github/workflows/maven.yml` (*Java CI with Maven*), en la raíz del repositorio, se ejecuta en cada `push` y en cada *pull request* hacia `main`. Prepara JDK 17 (Temurin), ejecuta `mvn -B package` dentro de `spring-server/`, que compila y lanza las pruebas, y envía el grafo de dependencias a GitHub.
 
 ---
 
@@ -238,7 +291,8 @@ Antes de usar la aplicación fuera de un entorno de desarrollo, conviene resolve
 
 - **Credenciales en el código.** La contraseña del administrador está en `SecurityConfig.java` y las de la base de datos en `application.properties`. Se recomienda moverlas a variables de entorno.
 - **API de productos sin autenticación.** `/api/products/**` acepta todos los métodos sin iniciar sesión y el CSRF está desactivado para `/api/**`. Cualquiera puede crear, modificar o borrar productos.
-- **Edición sin rol de administrador.** `POST /products/update/{id}` solo exige haber iniciado sesión, no tener el rol `ADMIN`.
+- **Carrito de la API sin autenticación ni CSRF.** `/api/cart/**` es público y no exige token CSRF. Como el carrito va ligado a la cookie de sesión, otra web podría hacer que el navegador de un usuario añada o quite productos de su carrito.
+- **Fijación de sesión en el login por API.** `LoginService` guarda la autenticación en la sesión existente sin cambiar su identificador, a diferencia del login por formulario de Spring Security. Conviene llamar a `request.changeSessionId()` tras autenticar.
 
 ---
 

@@ -1,3 +1,5 @@
+# DISCLAIMER: Esta app contiene múltiples vulnerabilidades que no pueden ser resueltas debido a las restricciones del enunciado de práctica. NO SE RECOMIENDA SU USO COMERCIAL.
+
 # 🛒 MiTienda
 
 [![Java CI with Maven](https://github.com/pgonzs08/MiTienda/actions/workflows/maven.yml/badge.svg)](https://github.com/pgonzs08/MiTienda/actions/workflows/maven.yml)

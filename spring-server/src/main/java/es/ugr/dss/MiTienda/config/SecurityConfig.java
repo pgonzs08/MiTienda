@@ -32,11 +32,11 @@ public class SecurityConfig{
         // Authorization rules
         .authorizeHttpRequests(auth -> auth
 
-            // Allow Products REST API (ALL METHODS: GET, POST, DELETE…)
-            .requestMatchers("/api/products/**",
-            				 "/api/cart/**"
-            		)
-            .permitAll()
+            // Allow GET Products API
+            .requestMatchers(HttpMethod.GET,"/api/products/**").permitAll()
+
+            // Allow Cart API
+            .requestMatchers("/api/cart/**").permitAll()
 
             // Allow Authentication API
             .requestMatchers("/api/auth/**").permitAll()

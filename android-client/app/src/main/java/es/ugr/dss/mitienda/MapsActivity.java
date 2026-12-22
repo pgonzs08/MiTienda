@@ -5,7 +5,6 @@ import android.content.pm.PackageManager;
 import android.location.Location;
 import android.os.Bundle;
 import android.util.Log;
-import android.widget.Button;
 import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
@@ -30,8 +29,11 @@ import java.util.List;
 
 import es.ugr.dss.mitienda.api.WarehousesAPI;
 import es.ugr.dss.mitienda.model.Warehouse;
+import es.ugr.dss.mitienda.navigation.BottomNavigation;
 import es.ugr.dss.mitienda.views.WarehouseMapController;
 import retrofit2.Call;
+import retrofit2.Callback;
+import retrofit2.Response;
 
 public class MapsActivity extends AppCompatActivity implements OnMapReadyCallback {
 
@@ -104,6 +106,8 @@ public class MapsActivity extends AppCompatActivity implements OnMapReadyCallbac
         }
 
         LatLng actual = new LatLng(location.getLatitude(), location.getLongitude());
+        // El controlador usa la posición del usuario como origen de las indicaciones
+        mapController.setUserLocation(actual);
 
         if (userMarker == null) {
             userMarker = mMap.addMarker(new MarkerOptions()
@@ -133,8 +137,7 @@ public class MapsActivity extends AppCompatActivity implements OnMapReadyCallbac
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_map);
 
-        Button btnBack = findViewById(R.id.btnReturn);
-        btnBack.setOnClickListener(v -> finish());
+        BottomNavigation.setup(this, R.id.nav_warehouses);
 
         fusedLocationClient = LocationServices.getFusedLocationProviderClient(this);
 
@@ -166,6 +169,45 @@ public class MapsActivity extends AppCompatActivity implements OnMapReadyCallbac
     @Override
     public void onMapReady(@NonNull GoogleMap googleMap) {
         this.mMap = googleMap;
+        mapController.attachMap(googleMap);
+        loadWarehouses();
         enableUserLocation();
+    }
+
+    /** Carga los almacenes precargados en la app (WarehousesAPI) y los pinta en el mapa. */
+    private void loadWarehouses() {
+        warehousesCall = warehousesAPI.getWarehouses();
+        warehousesCall.enqueue(new Callback<List<Warehouse>>() {
+            @Override
+            public void onResponse(@NonNull Call<List<Warehouse>> call, @NonNull Response<List<Warehouse>> response) {
+                if (isFinishing() || isDestroyed() || mMap == null) {
+                    return;
+                }
+                mapController.renderWarehouses(response.body());
+
+                // renderWarehouses() limpia el mapa: volver a dibujar la posición del usuario
+                if (userMarker != null) {
+                    LatLng position = userMarker.getPosition();
+                    userMarker = null;
+                    Location location = new Location("cached");
+                    location.setLatitude(position.latitude);
+                    location.setLongitude(position.longitude);
+                    moveCameraToLocation(location);
+                }
+            }
+
+            @Override
+            public void onFailure(@NonNull Call<List<Warehouse>> call, @NonNull Throwable t) {
+                Log.e(TAG, "Error cargando almacenes", t);
+            }
+        });
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        if (warehousesCall != null) {
+            warehousesCall.cancel();
+        }
     }
 }

@@ -5,6 +5,7 @@ import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -12,6 +13,10 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
+import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
+import org.springframework.security.web.util.matcher.AnyRequestMatcher;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 
 import es.ugr.dss.MiTienda.model.User;
 import es.ugr.dss.MiTienda.repository.UserRepo;
@@ -34,6 +39,9 @@ public class SecurityConfig{
 
             // Allow GET Products API
             .requestMatchers(HttpMethod.GET,"/api/products/**").permitAll()
+
+            // Create, update and delete products through the API: admins only
+            .requestMatchers("/api/products/**").hasRole("ADMIN")
 
             // Allow Cart API
             .requestMatchers("/api/cart/**").permitAll()
@@ -65,6 +73,17 @@ public class SecurityConfig{
 
             // Everything else requires login
             .anyRequest().authenticated()
+        )
+
+        // Product API clients get 401 instead of a redirect to the HTML login page
+        .exceptionHandling(ex -> ex
+            .defaultAuthenticationEntryPointFor(
+                new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED),
+                PathPatternRequestMatcher.withDefaults().matcher("/api/products/**"))
+            // Everything else keeps redirecting to the login page
+            .defaultAuthenticationEntryPointFor(
+                new LoginUrlAuthenticationEntryPoint("/login"),
+                AnyRequestMatcher.INSTANCE)
         )
 
         // Browser login

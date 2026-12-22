@@ -5,6 +5,9 @@ import java.util.Map;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -48,6 +51,30 @@ public class AuthController {
 	        case INVALID_CREDENTIALS -> ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
 	        default -> ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
 	    };
+	}
+
+	/**
+	 * Devuelve el usuario de la sesión actual y su rol, para que los clientes
+	 * (app Android) sepan si pueden gestionar productos.
+	 * 200 {"username": "...", "role": "ADMIN" | "USER"} o 401 si no hay sesión.
+	 */
+	@GetMapping("/api/auth/me")
+	@ResponseBody
+	public ResponseEntity<Map<String, String>> currentUser(Authentication authentication) {
+	    if (authentication == null
+	            || !authentication.isAuthenticated()
+	            || authentication instanceof AnonymousAuthenticationToken) {
+	        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+	    }
+
+	    String role = authentication.getAuthorities().stream()
+	            .map(GrantedAuthority::getAuthority)
+	            .filter(a -> a.startsWith("ROLE_"))
+	            .map(a -> a.substring("ROLE_".length()))
+	            .findFirst()
+	            .orElse("");
+
+	    return ResponseEntity.ok(Map.of("username", authentication.getName(), "role", role));
 	}
 
 	@PostMapping("/api/auth/register")

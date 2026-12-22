@@ -7,6 +7,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.http.MediaType;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -20,6 +23,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
@@ -101,6 +105,40 @@ class AuthControllerTest {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(CREDENCIALES))
                     .andExpect(status().isInternalServerError());
+        }
+    }
+
+    @Nested
+    @DisplayName("GET /api/auth/me")
+    class CurrentUserTests {
+
+        @Test
+        @DisplayName("devuelve 401 si no hay usuario autenticado")
+        void me_DeberiaDevolverUnauthorized_SinAutenticacion() throws Exception {
+            mockMvc.perform(get("/api/auth/me"))
+                    .andExpect(status().isUnauthorized());
+        }
+
+        @Test
+        @DisplayName("devuelve 401 si el usuario es anónimo")
+        void me_DeberiaDevolverUnauthorized_ConUsuarioAnonimo() throws Exception {
+            var anonimo = new AnonymousAuthenticationToken(
+                    "key", "anonymousUser", AuthorityUtils.createAuthorityList("ROLE_ANONYMOUS"));
+
+            mockMvc.perform(get("/api/auth/me").principal(anonimo))
+                    .andExpect(status().isUnauthorized());
+        }
+
+        @Test
+        @DisplayName("devuelve el nombre y el rol (sin prefijo ROLE_) del usuario autenticado")
+        void me_DeberiaDevolverUsuarioYRol() throws Exception {
+            var admin = new UsernamePasswordAuthenticationToken(
+                    "admin", null, AuthorityUtils.createAuthorityList("ROLE_ADMIN"));
+
+            mockMvc.perform(get("/api/auth/me").principal(admin))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.username").value("admin"))
+                    .andExpect(jsonPath("$.role").value("ADMIN"));
         }
     }
 

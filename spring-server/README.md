@@ -36,7 +36,8 @@ Aplicación web de tienda en línea desarrollada con **Java 17** y **Spring Boot
 - **Cuentas de usuario:** registro de nuevos usuarios (rol `USER`) e inicio de sesión con formulario. Las contraseñas se guardan cifradas con BCrypt.
 - **Panel de administración:** alta, edición y borrado de productos.
 - **Exportación:** descarga de los productos como script SQL (`products.sql`).
-- **API REST** bajo `/api`: productos y usuarios (Spring Data REST), y autenticación, carrito y compra para el [cliente Android](../android-client/).
+- **API REST** bajo `/api`: productos y usuarios (Spring Data REST), y autenticación, carrito y compra para el [cliente Android](../android-client/). Cualquiera puede consultar el catálogo, pero solo un `ADMIN` puede crear, modificar o borrar productos por la API.
+- **Validación en la API:** el alta y la edición de productos por la API rechazan con `400` un nombre vacío o un precio negativo o no numérico.
 - **Compra:** `POST /api/checkout` calcula el total del carrito y lo vacía.
 - **Páginas de error** personalizadas (403, 404, 405, 5xx y genérica).
 
@@ -51,6 +52,7 @@ Aplicación web de tienda en línea desarrollada con **Java 17** y **Spring Boot
 | Persistencia | Spring Data JPA, Hibernate |
 | API REST | Spring Data REST |
 | Seguridad | Spring Security (inicio de sesión por formulario y por API JSON, roles, BCrypt) |
+| Validación | `Validator` de Spring registrado en Spring Data REST (`RestValidationConfig`) |
 | Vistas | Thymeleaf y `thymeleaf-extras-springsecurity6` |
 | Estilos e iconos | Bootstrap 5.3.0 y Bootstrap Icons 1.11.0 (por CDN) |
 | JavaScript | Script propio sin librerías (`products.js`) |
@@ -146,19 +148,58 @@ Todas las rutas bajo `/api/**` están exentas de la protección CSRF.
 
 ### Repositorios (Spring Data REST)
 
-| Ruta | Acceso | Descripción |
+| Ruta | Método | Acceso | Descripción |
+| :--- | :--- | :--- | :--- |
+| `/api/products`, `/api/products/{id}` | GET | Público | Consulta del catálogo (HAL, paginado) |
+| `/api/products` | POST | `ADMIN` | Alta de producto → `201` con cabecera `Location` |
+| `/api/products/{id}` | PUT, PATCH | `ADMIN` | Edición de producto |
+| `/api/products/{id}` | DELETE | `ADMIN` | Borrado de producto → `204` (`404` si no existe) |
+| `/api/users/**` | Todos | `ADMIN` | Gestión de usuarios |
+
+Las escrituras en `/api/products/**` responden:
+
+- `401` sin sesión. En esta ruta no se redirige a `/login`, para que un cliente de la API no confunda la página de login con una respuesta correcta. El resto de rutas protegidas sigue redirigiendo a `/login`.
+- `403` con sesión de un usuario que no es `ADMIN`.
+- `400` si los datos no son válidos: nombre vacío o nulo, o precio negativo, `NaN` o infinito (`RestValidationConfig.ProductValidator`, en los eventos `beforeCreate` y `beforeSave`). Los formularios web del panel de administración no pasan por este validador.
+
+Cuerpo de un alta (`POST /api/products`, `Content-Type: application/json`):
+
+```json
+{ "productoNombre": "Teclado mecánico", "price": 49.9 }
+```
+
+#### Paginación del catálogo
+
+`GET /api/products` devuelve páginas de 20 productos por defecto. Admite los parámetros de Spring Data:
+
+| Parámetro | Ejemplo | Descripción |
 | :--- | :--- | :--- |
-| `/api/products/**` | Público, todos los métodos | Consulta, alta, edición y borrado de productos |
-| `/api/users/**` | `ADMIN` | Gestión de usuarios |
+| `page` | `page=1` | Número de página, empezando en 0 |
+| `size` | `size=10` | Productos por página |
+| `sort` | `sort=productoId,asc` | Orden. Usa el **nombre JSON** del campo (`productoId`, `productoNombre`, `price`). Un nombre que no existe en el JSON, como `id`, se ignora sin dar error |
+
+La respuesta incluye el bloque `page`, que el cliente usa para saber si hay página anterior o siguiente:
+
+```json
+{
+  "_embedded": { "products": [ { "productoNombre": "Teclado mecánico", "price": 49.9, "_links": { "self": { "href": "http://localhost:8080/api/products/1" } } } ] },
+  "page": { "size": 10, "totalElements": 23, "totalPages": 3, "number": 0 }
+}
+```
+
+Si se pide una página que no existe, la lista llega vacía y `number` es mayor o igual que `totalPages`.
 
 ### Autenticación (`AuthController` y `LoginService`)
 
-Ambas rutas reciben JSON con la forma `{"username": "...", "password": "..."}`. El nombre de usuario se recorta (`trim`) antes de usarse.
+Login y registro reciben JSON con la forma `{"username": "...", "password": "..."}`. El nombre de usuario se recorta (`trim`) antes de usarse.
 
 | Ruta | Método | Acceso | Respuestas |
 | :--- | :--- | :--- | :--- |
 | `/api/auth/login` | POST | Público | `200` sesión iniciada · `400` faltan datos · `401` credenciales incorrectas |
 | `/api/auth/register` | POST | Público | `201` usuario creado con rol `USER` · `400` faltan datos · `409` el usuario ya existe |
+| `/api/auth/me` | GET | Público | `200` `{"username": "admin", "role": "ADMIN"}` con la sesión actual · `401` sin sesión |
+
+El cliente Android usa `/api/auth/me` para decidir si muestra la gestión de productos. El servidor sigue siendo quien aplica los permisos.
 
 Un inicio de sesión correcto guarda el contexto de seguridad en la sesión HTTP. El cliente debe reenviar la cookie `JSESSIONID` en las peticiones siguientes.
 
@@ -210,7 +251,7 @@ spring-server/
 ├── src/
 │   ├── main/
 │   │   ├── java/es/ugr/dss/MiTienda/
-│   │   │   ├── config/             # SecurityConfig
+│   │   │   ├── config/             # SecurityConfig, RestValidationConfig
 │   │   │   ├── controller/         # Product, Cart, Auth, Registration, View, Export
 │   │   │   ├── service/            # Product, Cart, Login, ExportDatabase, CustomUserDetails
 │   │   │   ├── repository/         # ProductRepo, UserRepo
@@ -254,15 +295,20 @@ La aplicación sigue una arquitectura por capas: **controlador → servicio → 
 ./mvnw test
 ```
 
-Hay 15 clases de test y 87 casos que cubren controladores, servicios, modelos y seguridad. Usan JUnit 5, Mockito, AssertJ, MockMvc y Spring Security Test.
+Hay 16 clases de test y 108 casos que cubren controladores, servicios, modelos, validación y seguridad. Usan JUnit 5, Mockito, AssertJ, MockMvc y Spring Security Test.
 
-| Clase | Qué prueba |
-| :--- | :--- |
-| `LoginServiceTest` | Inicio de sesión y registro por API: datos vacíos, credenciales incorrectas, contexto guardado en la sesión, usuario duplicado, contraseña cifrada y rol `USER` |
-| `AuthControllerTest` | Vistas `/login` y `/register`, y códigos de estado de `/api/auth/login` y `/api/auth/register` |
-| `CartControllerTest` | Vista `/cart`, JSON de `/api/cart`, añadir, deshacer, borrar y `/api/checkout` (total y vaciado) |
-| `CartServiceTest` | Añadir, restar unidades, `clear()` y productos eliminados del catálogo |
-| `SecurityTest` | Permisos de cada ruta, incluida la API del cliente Android: acceso anónimo al carrito, login sin CSRF y checkout solo con sesión |
+| Clase | Casos | Qué prueba |
+| :--- | ---: | :--- |
+| `SecurityTest` | 26 | Permisos de cada ruta, incluida la API del cliente Android: acceso anónimo al carrito, login sin CSRF, checkout solo con sesión, `/api/auth/me`, y gestión de productos por la API (`GET` público, `401` sin sesión, `403` para `USER`, alta `201` y borrado `204` como `ADMIN`, `400` con datos inválidos) |
+| `LoginServiceTest` | 17 | Inicio de sesión y registro por API: datos vacíos, credenciales incorrectas, contexto guardado en la sesión, usuario duplicado, contraseña cifrada y rol `USER` |
+| `AuthControllerTest` | 13 | Vistas `/login` y `/register`; códigos de estado de `/api/auth/login`, `/api/auth/register` y `/api/auth/me` |
+| `CartControllerTest` | 11 | Vista `/cart`, JSON de `/api/cart`, añadir, deshacer, borrar y `/api/checkout` (total y vaciado) |
+| `ProductValidatorTest` | 9 | Validador de la API: productos válidos, nombre vacío o nulo, precios negativos, `NaN` e infinitos |
+| `CartServiceTest` | 9 | Añadir, restar unidades, `clear()` y productos eliminados del catálogo |
+| `ProductControllerTest` | 7 | Vista del catálogo, formularios de alta y edición, y guardar, editar (también un producto inexistente) y borrar desde el panel |
+| `ProductServiceTest` | 4 | Listar, buscar por id, guardar y borrar a través del repositorio |
+| `ExportTest` | 3 | Script SQL de exportación: contenido, comillas simples escapadas y catálogo vacío |
+| Resto | 9 | `MiTiendaApplicationTests`, `ExportControllerTest`, `RegistrationControllerTest`, `ViewControllerTest`, `ProductTest`, `UserTest` y `CustomUserDetailsServiceTest` |
 
 `ProductTest` usa el perfil `test` (`application-test.properties`), con una base de datos H2 en memoria que se crea y se destruye en cada ejecución. Las pruebas con `@SpringBootTest` que no activan ese perfil, como `SecurityTest`, usan la base de datos en fichero de `./data/`.
 
@@ -290,7 +336,8 @@ El flujo `.github/workflows/maven.yml` (*Java CI with Maven*), en la raíz del r
 Antes de usar la aplicación fuera de un entorno de desarrollo, conviene resolver estos puntos:
 
 - **Credenciales en el código.** La contraseña del administrador está en `SecurityConfig.java` y las de la base de datos en `application.properties`. Se recomienda moverlas a variables de entorno.
-- **API de productos sin autenticación.** `/api/products/**` acepta todos los métodos sin iniciar sesión y el CSRF está desactivado para `/api/**`. Cualquiera puede crear, modificar o borrar productos.
+- **Escrituras de la API sin CSRF.** Las escrituras en `/api/products/**` ya exigen rol `ADMIN`, pero `/api/**` no comprueba el token CSRF. Si un administrador tiene la sesión abierta en el navegador, otra web podría enviar peticiones en su nombre. Como mitigación, la cookie de sesión podría usar `SameSite=Strict`.
+- **Validación solo en la API.** `RestValidationConfig` valida los productos que llegan por `/api/products`, pero no los de los formularios del panel web.
 - **Carrito de la API sin autenticación ni CSRF.** `/api/cart/**` es público y no exige token CSRF. Como el carrito va ligado a la cookie de sesión, otra web podría hacer que el navegador de un usuario añada o quite productos de su carrito.
 - **Fijación de sesión en el login por API.** `LoginService` guarda la autenticación en la sesión existente sin cambiar su identificador, a diferencia del login por formulario de Spring Security. Conviene llamar a `request.changeSessionId()` tras autenticar.
 

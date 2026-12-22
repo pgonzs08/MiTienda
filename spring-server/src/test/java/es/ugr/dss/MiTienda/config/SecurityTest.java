@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -136,6 +137,112 @@ class SecurityTest {
         void apiCheckout_ConUsuario_DeberiaPermitirAcceso() throws Exception {
             mockMvc.perform(post("/api/checkout"))
                     .andExpect(status().isOk());
+        }
+    }
+
+    @Nested
+    @DisplayName("Pruebas de gestión de productos por API (/api/products/**)")
+    class ProductApiManagementTests {
+
+        private static final String PRODUCTO_VALIDO =
+                "{\"productoNombre\":\"Producto de prueba API\",\"price\":12.5}";
+
+        @Test
+        @DisplayName("GET /api/products debe ser accesible sin autenticación")
+        void listar_SinAutenticacion_DeberiaPermitirAcceso() throws Exception {
+            mockMvc.perform(get("/api/products"))
+                    .andExpect(status().isOk());
+        }
+
+        @Test
+        @DisplayName("POST /api/products sin autenticación debe responder 401 (no redirigir al login)")
+        void crear_SinAutenticacion_DeberiaResponder401() throws Exception {
+            mockMvc.perform(post("/api/products")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(PRODUCTO_VALIDO))
+                    .andExpect(status().isUnauthorized());
+        }
+
+        @Test
+        @DisplayName("DELETE /api/products/{id} sin autenticación debe responder 401")
+        void borrar_SinAutenticacion_DeberiaResponder401() throws Exception {
+            mockMvc.perform(delete("/api/products/{id}", 1L))
+                    .andExpect(status().isUnauthorized());
+        }
+
+        @Test
+        @DisplayName("POST /api/products con rol USER debe responder 403")
+        @WithMockUser(roles = "USER")
+        void crear_ConRolUser_DeberiaResponder403() throws Exception {
+            mockMvc.perform(post("/api/products")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(PRODUCTO_VALIDO))
+                    .andExpect(status().isForbidden());
+        }
+
+        @Test
+        @DisplayName("DELETE /api/products/{id} con rol USER debe responder 403")
+        @WithMockUser(roles = "USER")
+        void borrar_ConRolUser_DeberiaResponder403() throws Exception {
+            mockMvc.perform(delete("/api/products/{id}", 1L))
+                    .andExpect(status().isForbidden());
+        }
+
+        @Test
+        @DisplayName("Un ADMIN puede crear un producto (201) y después borrarlo (204)")
+        @WithMockUser(roles = "ADMIN")
+        void crearYBorrar_ConRolAdmin_DeberiaFuncionar() throws Exception {
+            MvcResult creado = mockMvc.perform(post("/api/products")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(PRODUCTO_VALIDO))
+                    .andExpect(status().isCreated())
+                    .andReturn();
+
+            String location = creado.getResponse().getHeader("Location");
+            assertThat(location).isNotNull().contains("/api/products/");
+
+            mockMvc.perform(delete(location))
+                    .andExpect(status().isNoContent());
+
+            mockMvc.perform(get(location))
+                    .andExpect(status().isNotFound());
+        }
+
+        @Test
+        @DisplayName("POST /api/products con nombre vacío o precio negativo debe responder 400")
+        @WithMockUser(roles = "ADMIN")
+        void crear_DatosInvalidos_DeberiaResponder400() throws Exception {
+            mockMvc.perform(post("/api/products")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"productoNombre\":\"  \",\"price\":10}"))
+                    .andExpect(status().isBadRequest());
+
+            mockMvc.perform(post("/api/products")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"productoNombre\":\"Producto\",\"price\":-1}"))
+                    .andExpect(status().isBadRequest());
+        }
+    }
+
+    @Nested
+    @DisplayName("Pruebas de GET /api/auth/me")
+    class CurrentUserTests {
+
+        @Test
+        @DisplayName("sin sesión debe responder 401")
+        void me_SinAutenticacion_DeberiaResponder401() throws Exception {
+            mockMvc.perform(get("/api/auth/me"))
+                    .andExpect(status().isUnauthorized());
+        }
+
+        @Test
+        @DisplayName("con sesión debe devolver el usuario y su rol")
+        @WithMockUser(username = "admin", roles = "ADMIN")
+        void me_ConAdmin_DeberiaDevolverRol() throws Exception {
+            mockMvc.perform(get("/api/auth/me"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.username").value("admin"))
+                    .andExpect(jsonPath("$.role").value("ADMIN"));
         }
     }
 

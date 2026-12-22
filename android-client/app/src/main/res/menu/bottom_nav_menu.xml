@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Navegación principal de la app: se muestra en la parte inferior de todas las pantallas -->
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/nav_catalog"
+        android:icon="@drawable/ic_nav_catalog"
+        android:title="@string/nav_catalog" />
+    <item
+        android:id="@+id/nav_warehouses"
+        android:icon="@drawable/ic_nav_warehouses"
+        android:title="@string/nav_warehouses" />
+    <item
+        android:id="@+id/nav_cart"
+        android:icon="@drawable/ic_nav_cart"
+        android:title="@string/nav_cart" />
+    <item
+        android:id="@+id/nav_management"
+        android:icon="@drawable/ic_nav_management"
+        android:title="@string/nav_management_short" />
+</menu>

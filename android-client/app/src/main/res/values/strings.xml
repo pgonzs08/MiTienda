@@ -19,6 +19,9 @@
     <string name="snackbar_added_format">%1$s añadido al carrito</string>
     <string name="cd_add_product_format">Añadir %1$s al carrito</string>
     <string name="cd_refresh">Actualizar</string>
+    <string name="catalog_prev_page">Anterior</string>
+    <string name="catalog_next_page">Siguiente</string>
+    <string name="catalog_page_format">Página %1$d de %2$d</string>
 
     <!-- Cart -->
     <string name="cart_loading">Cargando carrito…</string>
@@ -54,6 +57,33 @@
     <string name="checkout_dialog_prefix">Checkout completado. Total: </string>
     <string name="checkout_dialog_cancel">Cancelar</string>
     <string name="checkout_dialog_accept">Aceptar</string>
+
+    <!-- Product Management (ADMIN) -->
+    <string name="nav_management">Gestión de productos</string>
+    <string name="nav_management_short">Gestión</string>
+    <string name="title_management">Gestión de productos</string>
+    <string name="management_login_desc">Solo el personal autorizado puede gestionar el catálogo. Inicia sesión con una cuenta de administrador.</string>
+    <string name="management_logged_as_format">Sesión iniciada como %1$s (%2$s)</string>
+    <string name="management_new_product">Nuevo producto</string>
+    <string name="management_product_name">Nombre del producto</string>
+    <string name="management_product_price">Precio (EUR)</string>
+    <string name="management_add_product">Añadir producto</string>
+    <string name="management_catalog">Productos del catálogo</string>
+    <string name="management_delete">Eliminar</string>
+    <string name="management_checking_session">Comprobando sesión…</string>
+    <string name="management_not_authorized">No autorizado: tu cuenta no tiene permisos de administrador.</string>
+    <string name="management_session_expired">Tu sesión ha caducado. Vuelve a iniciar sesión.</string>
+    <string name="management_invalid_credentials">Credenciales incorrectas.</string>
+    <string name="management_connection_error">Error de conexión con el servidor.</string>
+    <string name="management_error_format">Error del servidor (%1$d).</string>
+    <string name="management_name_required">Introduce el nombre del producto</string>
+    <string name="management_price_invalid">Introduce un precio válido (≥ 0)</string>
+    <string name="management_invalid_data">El servidor ha rechazado los datos del producto.</string>
+    <string name="management_product_added_format">%1$s añadido al catálogo</string>
+    <string name="management_product_deleted_format">%1$s eliminado del catálogo</string>
+    <string name="management_confirm_delete_title">Eliminar producto</string>
+    <string name="management_confirm_delete_format">¿Eliminar «%1$s» del catálogo?</string>
+    <string name="management_empty">No hay productos en el catálogo.</string>
 
     <!-- Warehouses Map -->
     <string name="map_badge_format">Granada · %1$d sedes</string>

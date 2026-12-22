@@ -1,6 +1,5 @@
 package es.ugr.dss.mitienda;
 
-import android.content.Intent;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.View;
@@ -23,6 +22,7 @@ import es.ugr.dss.mitienda.api.ApiClient;
 import es.ugr.dss.mitienda.api.ProductApi;
 import es.ugr.dss.mitienda.api.ProductApi.CartItem;
 import es.ugr.dss.mitienda.model.Product;
+import es.ugr.dss.mitienda.navigation.BottomNavigation;
 import es.ugr.dss.mitienda.views.CartItemAdapter;
 import retrofit2.Call;
 import retrofit2.Callback;
@@ -58,10 +58,7 @@ public class CartActivity extends AppCompatActivity implements CartItemAdapter.O
         cartAdapter = new CartItemAdapter(cartItems, this);
         recyclerCartItems.setAdapter(cartAdapter);
 
-        Button btnReturn = findViewById(R.id.btnReturn);
-        btnReturn.setOnClickListener(x -> {
-            startActivity(new Intent(CartActivity.this, MainActivity.class));
-        });
+        BottomNavigation.setup(this, R.id.nav_cart);
 
         Button btnCheckout = findViewById(R.id.btnCheckout);
         btnCheckout.setOnClickListener(x -> showCheckoutLoginDialog());
